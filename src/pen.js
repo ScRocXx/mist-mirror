@@ -61,7 +61,7 @@ export const nib = {
   base(fog) {
     // full nib length in css px, relative to the screen
     const s = Math.min(fog.cssW, fog.cssH * 1.78);
-    return Math.max(16, Math.min(80, s * 0.026)) * this.scale;
+    return Math.max(14, Math.min(70, s * 0.021)) * this.scale;
   },
 };
 

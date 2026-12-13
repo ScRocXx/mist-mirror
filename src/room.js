@@ -18,9 +18,9 @@ export class Room {
     const t = this.t;
 
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#2a2133');
-    g.addColorStop(0.55, '#3a2a3d');
-    g.addColorStop(1, '#1b1726');
+    g.addColorStop(0, '#14203a');
+    g.addColorStop(0.55, '#1b2c4a');
+    g.addColorStop(1, '#0f1729');
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
@@ -33,10 +33,10 @@ export class Room {
       ctx.fillRect(0, 0, w, h);
     };
     ctx.globalCompositeOperation = 'lighter';
-    blob(w * (0.24 + 0.03 * Math.sin(t * 0.21)), h * (0.3 + 0.03 * Math.cos(t * 0.17)), w * 0.42, 'rgba(240,160,96,A)', 0.75);
-    blob(w * (0.55 + 0.04 * Math.sin(t * 0.13 + 1)), h * (0.6 + 0.02 * Math.sin(t * 0.19)), w * 0.36, 'rgba(206,96,132,A)', 0.55);
-    blob(w * (0.84 + 0.02 * Math.cos(t * 0.11)), h * (0.36 + 0.04 * Math.sin(t * 0.15 + 2)), w * 0.34, 'rgba(84,112,196,A)', 0.6);
-    blob(w * 0.5, h * 1.05, w * 0.5, 'rgba(120,80,150,A)', 0.35);
+    blob(w * (0.26 + 0.03 * Math.sin(t * 0.21)), h * (0.32 + 0.03 * Math.cos(t * 0.17)), w * 0.42, 'rgba(86,170,230,A)', 0.8);
+    blob(w * (0.56 + 0.04 * Math.sin(t * 0.13 + 1)), h * (0.6 + 0.02 * Math.sin(t * 0.19)), w * 0.36, 'rgba(60,190,200,A)', 0.5);
+    blob(w * (0.84 + 0.02 * Math.cos(t * 0.11)), h * (0.36 + 0.04 * Math.sin(t * 0.15 + 2)), w * 0.34, 'rgba(120,130,235,A)', 0.6);
+    blob(w * 0.5, h * 1.05, w * 0.5, 'rgba(70,110,170,A)', 0.35);
     ctx.globalCompositeOperation = 'source-over';
   }
 }

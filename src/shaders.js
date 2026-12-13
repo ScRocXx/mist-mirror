@@ -322,6 +322,9 @@ void main() {
   vec3 bm = texBicubic(u_blurMid, uv);
   vec3 bw = texBicubic(u_blurWide, uv);
   vec3 diffuse = mix(bm, bw, 0.4);
+  // light scattered by condensation loses most of its colour and picks up the cool cast of the haze
+  float lum = dot(diffuse, vec3(0.299, 0.587, 0.114));
+  diffuse = mix(vec3(lum), diffuse, 0.4) * vec3(0.93, 0.985, 1.05);
 
   // Condensation scatters light: low contrast, lifted, cool white. Mostly a gamma-space
   // mix (keeps your silhouette readable through it, like real fog), a touch of linear for glow.

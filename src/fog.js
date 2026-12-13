@@ -98,9 +98,9 @@ export class FogRenderer {
 
     this.settings = {
       density: 0.6,
-      haze: [0.915, 0.925, 0.955],
-      hold: 14, // seconds a fresh wipe stays perfectly clear
-      regrow: 1 / 26, // fog regained per second after that
+      haze: [0.85, 0.905, 0.965], // pale sky blue
+      hold: 200, // seconds before a wipe starts to fog back (it begins ~150 s in, at 75% of this)
+      regrow: 1 / 100, // fog regained per second after that: writing is gone after ~4-5 minutes
       diffuse: 0.08,
     };
 

@@ -4,7 +4,7 @@ import { Room } from './room.js';
 import { Writer } from './writer.js';
 import { Drips } from './drips.js';
 import { BreathMeter } from './breath.js';
-import { HandController } from './hands.js';
+import { HandController, HAND_LINKS } from './hands.js';
 import { Tracker } from './tracking.js';
 import { Stroke, nib } from './pen.js';
 
@@ -27,7 +27,7 @@ const ui = {
 };
 ui.hint.innerHTML = matchMedia('(pointer: coarse)').matches && !navigator.mediaDevices
   ? '<span>drag to write</span>'
-  : '<span>point to write</span><span>make a fist to wipe</span><span>breathe to fog it up</span>';
+  : '<span>point to write</span><span>two fingers to move</span><span>open hand to wipe</span><span>breathe to fog</span>';
 
 let fog;
 try {
@@ -50,7 +50,8 @@ const state = {
   keyBreath: false,
   holdBreath: false,
   breathTime: 0,
-  mouth: null,
+  face: null,
+  calib: null,
   snap: false,
   hintTimer: 0,
 };
@@ -79,6 +80,8 @@ ui.density.value = fog.settings.density;
 const paintSlider = () => ui.density.style.setProperty('--p', `${((ui.density.value - ui.density.min) / (ui.density.max - ui.density.min)) * 100}%`);
 paintSlider();
 nib.scale = store.get('nib', 1);
+breath.openT = Math.max(0.2, store.get('openT', breath.openT));
+breath.audioT = store.get('audioT', breath.audioT);
 ui.density.addEventListener('input', () => {
   fog.settings.density = +ui.density.value;
   store.set('density', fog.settings.density);
@@ -96,9 +99,11 @@ function after(sec, fn) {
 }
 const ease = (x) => 1 - Math.pow(1 - x, 3);
 function steam(dur = 2.4) {
+  drips.clear();
   tween(dur, (k) => (fog.steam = -0.2 + 1.45 * k), () => (fog.steam = -1));
 }
 function squeegee() {
+  drips.clear();
   tween(0.9, (k) => (fog.sweep = -0.02 + 1.06 * ease(k)), () => (fog.sweep = -1));
 }
 
@@ -168,7 +173,7 @@ after(0.7, () => {
 async function openMirror() {
   ui.open.disabled = true;
   let stream;
-  const videoC = { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+  const videoC = { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } };
   const audioC = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: videoC, audio: audioC });
@@ -237,10 +242,10 @@ async function startTracking() {
   }
   const step = () => {
     try {
-      const r = tracker.detect(video);
+      const r = tracker.wantsFrame() ? tracker.detect(video) : null;
       if (r) {
         hands.update(r);
-        state.mouth = r.mouth;
+        state.face = r.face;
       }
     } catch (e) {
       console.warn('[mist] tracking frame failed', e);
@@ -371,6 +376,15 @@ window.addEventListener('keydown', (e) => {
     case 'S':
       if (!e.repeat) state.snap = true;
       break;
+    case 'b':
+    case 'B':
+      if (!e.repeat) calibrate();
+      break;
+    case 'd':
+    case 'D':
+      debug.on = !debug.on;
+      debug.canvas.style.display = debug.on ? 'block' : 'none';
+      break;
     case 'm':
     case 'M':
       ui.breath.click();
@@ -440,6 +454,81 @@ ui.rec.addEventListener('click', toggleRecord);
 ui.snap.addEventListener('click', () => (state.snap = true));
 ui.clear.addEventListener('click', () => squeegee());
 
+/* ---------- breath calibration (B) ---------- */
+
+function calibrate() {
+  if (state.calib || !state.live) return;
+  if (!state.face && !breath.enabled) {
+    toast('need your face in view (or the mic on) to learn your breath', 3000);
+    return;
+  }
+  let n = 3;
+  const tick = () => {
+    if (n > 0) {
+      toast(`breathe on the glass like it's a mirror · ${n}`, 1100);
+      n--;
+      return after(1, tick);
+    }
+    const learned = state.calib.finish();
+    state.calib = null;
+    if (learned) {
+      for (const [k, v] of Object.entries(learned)) store.set(k, v);
+      toast('got it — that’s your breath now', 2200);
+    } else toast('didn’t catch that — open your mouth a bit more and try B again', 3200);
+  };
+  toast('get ready…', 900);
+  after(1, () => {
+    state.calib = breath.calibration();
+    tick();
+  });
+}
+
+/* ---------- debug overlay (D) ---------- */
+
+const debug = { on: false, canvas: document.createElement('canvas') };
+debug.canvas.id = 'debug';
+document.body.appendChild(debug.canvas);
+debug.ctx = debug.canvas.getContext('2d');
+const POSE_COLOR = { point: '#7fe3ff', open: '#b6ffcf', fist: '#ffd27f', other: '#ffffff', none: '#999' };
+function drawDebug() {
+  const c = debug.canvas, g = debug.ctx;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  if (c.width !== Math.round(innerWidth * dpr)) {
+    c.width = Math.round(innerWidth * dpr);
+    c.height = Math.round(innerHeight * dpr);
+  }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, innerWidth, innerHeight);
+  g.lineWidth = 2;
+  g.font = '600 13px ui-sans-serif, system-ui, sans-serif';
+  for (const h of hands.debug()) {
+    if (!h.L) continue;
+    const col = POSE_COLOR[h.pose] || '#fff';
+    g.strokeStyle = col;
+    g.fillStyle = col;
+    g.globalAlpha = h.missing > 0 ? 0.35 : 0.9;
+    g.beginPath();
+    for (const [a, b] of HAND_LINKS) {
+      g.moveTo(h.L[a][0], h.L[a][1]);
+      g.lineTo(h.L[b][0], h.L[b][1]);
+    }
+    g.stroke();
+    for (const p of h.L) {
+      g.beginPath();
+      g.arc(p[0], p[1], 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillText(h.pose === h.raw ? h.pose : `${h.pose} (${h.raw})`, h.L[0][0] + 10, h.L[0][1] + 22);
+  }
+  g.globalAlpha = 1;
+  g.fillStyle = 'rgba(10,14,24,0.55)';
+  g.fillRect(12, 12, 236, 78);
+  g.fillStyle = '#fff';
+  g.fillText(`tracking ${tracker.fps.toFixed(0)} fps · ${tracker.ms.toFixed(1)} ms${tracker.skip ? ' · skipping' : ''}`, 22, 34);
+  g.fillText(`hands ${hands.debug().length} · mouth ${state.face ? `open ${breath.open.toFixed(2)} / ${breath.openT.toFixed(2)}` : '—'}`, 22, 54);
+  g.fillText(`mic ${(breath.level * 100).toFixed(0)}% · flat ${breath.flat.toFixed(2)} · ${breath.source ? 'BREATH: ' + breath.source : ''}`, 22, 74);
+}
+
 /* ---------- resize ---------- */
 
 let resizeRaf = 0;
@@ -471,24 +560,35 @@ function frame(now) {
   }
 
   writer.update(dt);
-  breath.update(dt);
+  const nowMs = performance.now();
+  breath.update(dt, fog.mix > 0.5 ? state.face : null, nowMs);
+  if (state.calib) state.calib.sample(state.face, nowMs);
   ui.breathLvl.style.opacity = (breath.level * 0.9).toFixed(3);
   ui.breathLvl.style.transform = `scale(${(0.8 + breath.level * 0.35).toFixed(3)})`;
 
   // breath: blooms from your mouth if we can see it, else from the bottom of the glass
   const manual = state.keyBreath || state.holdBreath;
   const breathing = breath.active || manual;
-  const strength = manual ? 0.85 : breath.strength;
+  const strength = manual ? 1 : breath.strength;
   ui.breath.classList.toggle('hearing', breathing);
   if (breathing) {
     state.breathTime += dt;
-    let x = fog.cssW / 2, y = fog.cssH * 0.82;
-    if (state.mouth && fog.mix > 0.5) [x, y] = fog.cameraToScreen(state.mouth.x, state.mouth.y);
-    const grow = Math.min(1, state.breathTime / 1.5);
-    const r = 0.1 + 0.36 * grow * (2 - grow);
+    // The cloud lands where your mouth is and is sized by your face, like breath on a real
+    // mirror: a dense patch round your mouth with a softer halo, the same on a phone or a monitor.
+    let x = fog.cssW / 2, y = fog.cssH * 0.78;
+    let faceW = Math.min(fog.cssW, fog.cssH) * 0.28;
+    const face = state.face;
+    if (face && fog.mix > 0.5) {
+      [x, y] = fog.cameraToScreen(face.x, face.y);
+      faceW = (face.w * fog.cssW) / fog.coverXf(fog.srcB)[0];
+    }
+    const k = Math.min(1, state.breathTime / 1.0);
+    const grow = 1 - (1 - k) * (1 - k);
+    const r = (faceW * (0.4 + 0.55 * grow)) / fog.cssH;
+    const s = 0.6 + 0.4 * strength;
     fog.setBreath([
-      { x, y, radius: r, rate: 2.8 * strength },
-      { x, y: y - fog.cssH * 0.05, radius: r * 2.1, rate: 0.4 * strength },
+      { x, y, radius: r, rate: 7.5 * s },
+      { x, y, radius: r * 1.7, rate: 0.5 * s },
     ]);
   } else {
     state.breathTime = Math.max(0, state.breathTime - dt * 3);
@@ -503,6 +603,7 @@ function frame(now) {
   fog.setCursors(cursors);
 
   fog.render(dt);
+  if (debug.on) drawDebug();
 
   if (state.snap) {
     state.snap = false;
@@ -519,4 +620,4 @@ canvas.addEventListener('webglcontextlost', (e) => {
 });
 
 // handy for poking at it from the console
-window.mist = { fog, writer, hands, drips, breath, tracker, steam, squeegee, nib, Stroke };
+window.mist = { fog, writer, hands, drips, breath, tracker, steam, squeegee, nib, Stroke, state };

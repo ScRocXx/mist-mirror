@@ -11,7 +11,7 @@ npm run dev
 
 Open http://localhost:5173 in Chrome or Edge, click **open the mirror**, and allow camera + mic.
 
-The first launch downloads the hand-tracking model (~8 MB) from Google's model storage. To keep a local copy so it works offline:
+The first launch downloads the hand and face models (~11 MB) from Google's model storage. To keep a local copy so it works offline:
 
 ```bash
 npm run models
@@ -22,14 +22,21 @@ npm run models
 | Do this | What happens |
 | --- | --- |
 | Point your index finger | Writes, like a fingertip on wet glass (broad calligraphy nib, thick and thin) |
-| Make a fist and move it | Wipes a wide, streaky path |
-| Hold an open palm still for half a second | Presses a handprint; move it slowly to smear |
-| Blow or breathe "haaa" at the laptop | Fog blooms back from where your mouth is |
+| Open hand (all fingers out) | Wipes with your whole hand — palm and fingers, streaky like real skin on glass. Hold it still to leave a handprint |
+| Two fingers up (a V) | Pen up: move without writing. The ring shows exactly where your next stroke will start |
+| Make a fist | Also pen up |
+| Breathe on it: open your mouth like "haaa" and hold it | Fog blooms around your mouth and a little beyond, like breath on a real mirror |
 | Mouse / touch / stylus | Drag to write (stylus pressure works); right-drag or Shift-drag wipes |
 
-Wiped areas stay clear for about 14 seconds, then slowly fog back over. Heavy strokes sometimes drip.
+Writing stays crisp for about 2½ minutes, then the fog slowly takes it back (gone after ~4–5 min; breathe on it or press `C`/`F` to clear sooner). Water collects like on a real mirror: nothing moves at first, after ~30 s beads at the bottom of heavy strokes swell and creep a little, and around the 2-minute mark some get heavy enough to properly run.
 
-**Keys:** `Space` (hold) breathe · `C` squeegee it clean · `F` fog it all · `[` `]` pen size · `R` record a clip · `S` save a still · `M` mute the mic · `H` hide the dock
+**Writing tips:** write bigger than feels natural (arm, not wrist). Lift the pen between letters or words with a V, not a fist; in a V your fingertip stays put. A quick point-and-lift makes a dot. `[` / `]` change the pen size.
+
+**Breath** is read from your mouth (camera) and your mic together. Opening your mouth wider than when you talk and holding it is a breath; talking isn't, because the jaw keeps moving. A blow (rounded lips) works too, and so does a strong breath the mic hears. If the camera sees your mouth closed, the mic is ignored. **Press `B` once to calibrate:** breathe on the glass for 3 seconds and mist learns how wide *you* open and how loud your breath is on *your* mic (saved).
+
+**Keys:** `Space` (hold) breathe · `B` learn my breath · `C` squeegee it clean · `F` fog it all · `[` `]` pen size · `R` record a clip · `S` save a still · `M` mute the mic · `H` hide the dock · `D` debug view
+
+**Debug view (`D`)** draws what the tracker sees: your hand skeleton coloured by pose (blue = writing, green = wiping, yellow = fist), tracking fps, how open your mouth is vs. your threshold, and what the mic hears. If something misbehaves, press `D` and you'll see why.
 
 Recordings capture only the mirror (no UI) and download as MP4 where the browser supports it, WebM otherwise.
 
@@ -38,7 +45,9 @@ Recordings capture only the mirror (no UI) and download as MP4 where the browser
 - **Fog thickness:** slider in the dock (saved between visits).
 - **Pen size:** `[` / `]` (saved). Default is ~2.6% of the screen width.
 - **How long strokes last:** `hold` and `regrow` in `src/fog.js` (`this.settings`).
-- **Breath sensitivity:** thresholds in `src/breath.js` (`over > 13 && flat > 0.26`). If it fogs while you talk, raise `13`; if it doesn't hear you, lower it. Laptop mics hear a blow much better than a gentle exhale.
+- **When drips happen:** `addSource()` in `src/drips.js` (`creepAt` ~30–48 s, `runAt` ~105–150 s).
+- **Fog colour:** `haze` in `src/fog.js`, plus the desaturate/tint line in the composite shader (`src/shaders.js`).
+- **Breath:** press `B` first. Manual thresholds are `openT` / `audioT` in `src/breath.js`; patch size is in the breath block of `src/main.js` (it scales with your face).
 - **Gestures:** `classify()` in `src/hands.js`.
 
 ## Build / deploy
@@ -53,8 +62,8 @@ npm run build
 
 - **Vite**, plain JavaScript, no framework
 - **WebGL2**, hand-written shaders: two-radius blur for the view through fog; a fog simulation that re-condenses and takes breath; instanced calligraphy-nib and wipe stamps; water beads and drips rendered as little lenses
-- **MediaPipe Tasks Vision**: Hand Landmarker for gestures, BlazeFace to find your mouth so breath lands in the right place
-- **Web Audio**: breath detection (loud + spectrally flat + sustained = breath; speech and music are tonal)
+- **MediaPipe Tasks Vision**: Hand Landmarker for gestures; Face Landmarker (mouth landmarks + jawOpen/mouthFunnel blendshapes) for the breath gesture, where it lands and how big it is
+- **Web Audio**: the mic half of breath detection (loud + spectrally flat + sustained = breath; speech and music are tonal)
 - **One Euro filter** for jitter-free fingertip writing
 - **MediaRecorder** for clips
 
