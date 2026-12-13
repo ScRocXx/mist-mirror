@@ -1,0 +1,21 @@
+{
+  "name": "mist",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A fogged mirror for your webcam. Write in it with your finger, wipe it with your fist, breathe to fog it back up.",
+  "scripts": {
+    "predev": "node scripts/copy-mediapipe.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/copy-mediapipe.mjs",
+    "build": "vite build",
+    "preview": "vite preview",
+    "models": "node scripts/fetch-models.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}

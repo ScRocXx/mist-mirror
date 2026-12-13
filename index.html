@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1726" />
+    <meta name="description" content="A fogged mirror for your webcam. Write with a finger, wipe with a fist, breathe to fog it up." />
+    <title>mist</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <canvas id="glass" aria-label="Fogged mirror"></canvas>
+    <video id="cam" playsinline muted hidden></video>
+
+    <div id="intro" class="intro">
+      <button id="open" class="pill">open the mirror</button>
+      <p class="fine">camera and mic never leave this device</p>
+    </div>
+
+    <div id="dock" class="dock" aria-hidden="true">
+      <label class="fogctl" title="Fog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c3 3.6 5.5 6.9 5.5 10a5.5 5.5 0 0 1-11 0c0-3.1 2.5-6.4 5.5-10Z" /></svg>
+        <input id="density" type="range" min="0.3" max="0.9" step="0.01" value="0.56" aria-label="Fog thickness" />
+      </label>
+      <span class="sep"></span>
+      <button id="b-breath" class="ic" title="Breath — blow on the screen, or hold Space" aria-label="Breath">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h10.5a2.5 2.5 0 1 0-2.5-2.5M3 13h15a3 3 0 1 1-3 3M3 17h6" /></svg>
+        <i class="lvl"></i>
+      </button>
+      <button id="b-clear" class="ic" title="Wipe it clean (C)" aria-label="Wipe clean">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20 15.5 9.5M13 7l4 4M14.5 5.5l4 4 1.5-1.5-4-4zM4 20h6" /></svg>
+      </button>
+      <button id="b-rec" class="ic rec" title="Record a clip (R)" aria-label="Record">
+        <span class="dot"></span><span class="time"></span>
+      </button>
+      <button id="b-snap" class="ic" title="Save a still (S)" aria-label="Save still">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" /><circle cx="12" cy="13" r="3.2" /></svg>
+      </button>
+    </div>
+
+    <div id="hint" class="hint" aria-live="polite"></div>
+    <div id="toast" class="toast" aria-live="polite"></div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
