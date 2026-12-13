@@ -47,7 +47,7 @@ export class FogRenderer {
 
     const corners = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
     // instanced ellipses
-    this.ellData = new Float32Array(MAX_ELL * 6);
+    this.ellData = new Float32Array(MAX_ELL * 7);
     this.ellCount = 0;
     this.ellVAO = gl.createVertexArray();
     gl.bindVertexArray(this.ellVAO);
@@ -62,10 +62,10 @@ export class FogRenderer {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.ellBuf);
       gl.bufferData(gl.ARRAY_BUFFER, this.ellData.byteLength, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(pe.a_ell);
-      gl.vertexAttribPointer(pe.a_ell, 4, gl.FLOAT, false, 24, 0);
+      gl.vertexAttribPointer(pe.a_ell, 4, gl.FLOAT, false, 28, 0);
       gl.vertexAttribDivisor(pe.a_ell, 1);
       gl.enableVertexAttribArray(pe.a_ang);
-      gl.vertexAttribPointer(pe.a_ang, 2, gl.FLOAT, false, 24, 16);
+      gl.vertexAttribPointer(pe.a_ang, 3, gl.FLOAT, false, 28, 16);
       gl.vertexAttribDivisor(pe.a_ang, 1);
     }
     // instanced capsules
@@ -99,9 +99,9 @@ export class FogRenderer {
     this.settings = {
       density: 0.6,
       haze: [0.85, 0.905, 0.965], // pale sky blue
-      hold: 200, // seconds before a wipe starts to fog back (it begins ~150 s in, at 75% of this)
-      regrow: 1 / 100, // fog regained per second after that: writing is gone after ~4-5 minutes
-      diffuse: 0.08,
+      life: 195, // seconds: crisp for ~1 min, fogs back very slowly (9% at 2 min, 35% at 2:30), gone at ~3:15
+      regrow: 1 / 50, // peak re-fog rate (reached at the end of life)
+      diffuse: 0.04,
     };
 
     this.time = 0;
@@ -111,7 +111,7 @@ export class FogRenderer {
     this.fade = 1;
     this.breath = new Float32Array(12);
     this.breathCount = 0;
-    this.drips = new Float32Array(64);
+    this.drips = new Float32Array(128);
     this.dripCount = 0;
     this.cursors = new Float32Array(16);
     this.cursorCount = 0;
@@ -231,10 +231,10 @@ export class FogRenderer {
 
   /* ---------- stamps (css px) ---------- */
 
-  ellipse(x, y, ra, rb, angle, strength = 1) {
+  ellipse(x, y, ra, rb, angle, strength = 1, age = 0) {
     if (this.ellCount >= MAX_ELL) return;
     const m = this.ms;
-    const o = this.ellCount++ * 6;
+    const o = this.ellCount++ * 7;
     const d = this.ellData;
     d[o] = x * m;
     d[o + 1] = y * m;
@@ -242,6 +242,7 @@ export class FogRenderer {
     d[o + 3] = rb * m;
     d[o + 4] = angle;
     d[o + 5] = strength;
+    d[o + 6] = age;
   }
 
   capsule(ax, ay, bx, by, radius, soft, strength, kind = 0) {
@@ -271,7 +272,7 @@ export class FogRenderer {
   }
 
   setDrips(list) {
-    this.dripCount = Math.min(16, list.length);
+    this.dripCount = Math.min(32, list.length);
     for (let i = 0; i < this.dripCount; i++) {
       const d = list[i];
       this.drips.set([d.x, d.y, d.r, d.stretch], i * 4);
@@ -331,7 +332,7 @@ export class FogRenderer {
     gl.uniform1f(up.u.u_time, this.time);
     gl.uniform1f(up.u.u_frame, this.frameNo % 100000);
     gl.uniform1f(up.u.u_aspect, this.cssW / this.cssH);
-    gl.uniform1f(up.u.u_ageRate, 1 / this.settings.hold);
+    gl.uniform1f(up.u.u_ageRate, 1 / this.settings.life);
     gl.uniform1f(up.u.u_regrow, this.settings.regrow);
     gl.uniform1f(up.u.u_diffuse, this.settings.diffuse);
     gl.uniform1f(up.u.u_dither, this.halfMask ? 1 / 1400 : 1 / 255);
@@ -364,7 +365,7 @@ export class FogRenderer {
       gl.blendEquation(gl.MIN);
       gl.bindVertexArray(this.ellVAO);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.ellBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ellData, 0, this.ellCount * 6);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ellData, 0, this.ellCount * 7);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.ellCount);
       this.ellCount = 0;
     }

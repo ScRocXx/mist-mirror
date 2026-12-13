@@ -1,7 +1,7 @@
 import './style.css';
 import { FogRenderer } from './fog.js';
 import { Room } from './room.js';
-import { Writer } from './writer.js';
+import { Writer, MIST_DRIP_POINTS } from './writer.js';
 import { Drips } from './drips.js';
 import { BreathMeter } from './breath.js';
 import { HandController, HAND_LINKS } from './hands.js';
@@ -153,7 +153,7 @@ window.addEventListener('pointerdown', wake, { passive: true });
 fog.fade = 0;
 tween(1.4, (k) => (fog.fade = ease(k)));
 function layoutMist() {
-  const xh = Math.min(fog.cssH * 0.2, fog.cssW * 0.17);
+  const xh = Math.min(fog.cssH * 0.19, fog.cssW * 0.28);
   return { cx: fog.cssW / 2, baseline: fog.cssH * 0.5 + xh * 0.35, xh };
 }
 // Everything in the intro runs on the frame clock (not setTimeout), so it stays in order
@@ -161,6 +161,14 @@ function layoutMist() {
 after(0.7, () => {
   const { cx, baseline, xh } = layoutMist();
   const dur = writer.writeMist(cx, baseline, xh);
+  // once it's written, a couple of drops gather at the bottoms of the letters and run
+  after(dur + 0.3, () => {
+    const pts = [...MIST_DRIP_POINTS].sort(() => Math.random() - 0.5).slice(0, 2);
+    pts.forEach(([ux, uy], i) => {
+      const [x, y] = writer.toScreen(ux, uy);
+      drips.spawn(x, y + xh * 0.03, 0.9 + xh / 400, { mass: 50 + Math.random() * 60 + xh * 0.3, swell: 0.7 + i * 0.9 });
+    });
+  });
   after(dur * 0.7, () => {
     if (state.live) return;
     ui.start.classList.add('show');
@@ -216,7 +224,7 @@ function goLive(withCamera) {
   ui.start.classList.remove('show');
   ui.start.classList.add('gone');
   document.body.classList.add('live');
-  if (withCamera) tween(1.0, (k) => (fog.mix = ease(k)));
+  if (withCamera) tween(1.4, (k) => (fog.mix = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2));
   // let "mist" show you through its letters for a beat, then the steam comes back
   // (waiting for the wordmark to finish if you clicked early)
   const resteam = () => {
@@ -596,7 +604,15 @@ function frame(now) {
   }
 
   drips.update(dt);
-  const cursors = [...hands.cursors()];
+  // hand cursors update at tracking rate (~30 Hz); ease them at frame rate so they glide
+  const handCur = hands.cursors();
+  state.curs = handCur.map((c, i) => {
+    const p = state.curs?.[i];
+    if (!p || Math.hypot(c.x - p.x, c.y - p.y) > 220) return { ...c };
+    const k = Math.min(1, dt * 30);
+    return { ...c, x: p.x + (c.x - p.x) * k, y: p.y + (c.y - p.y) * k };
+  });
+  const cursors = [...state.curs];
   if (writer.cursor) cursors.push(writer.cursor);
   if (pointer.cursor) cursors.push(pointer.cursor);
   else if (pointer.hover && state.live) cursors.push(pointer.hover);

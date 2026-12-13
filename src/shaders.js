@@ -124,9 +124,12 @@ void main() {
   float nAge = min(min(a.g, b.g), min(c.g, d.g));
 
   // Re-condensation: fresh wipes stay crisp, old ones soften at the edges and haze back over.
-  float old = smoothstep(0.75, 1.0, min(age, nAge));
+  // age 0..1 spans the life of a wipe (~3 min). Nothing for the first third (~1 min), then the
+  // fog creeps back very slowly, gathering pace, softening edges as it goes.
+  float old = smoothstep(0.3, 1.0, min(age, nAge));
   f = mix(f, nAvg, u_diffuse * old);
-  f += u_regrow * u_dt * smoothstep(0.75, 1.0, age);
+  float back = smoothstep(0.3, 1.0, age);
+  f += u_regrow * u_dt * back * (0.3 + 0.7 * back);
   age += u_ageRate * u_dt;
 
   // Breath: soft blooms with a cloudy, uneven edge.
@@ -167,11 +170,12 @@ void main() {
 export const ELLIPSE_VS = /* glsl */ `#version 300 es
 in vec2 a_corner;
 in vec4 a_ell;   // cx, cy, ra, rb (mask px)
-in vec2 a_ang;   // angle (rad), strength
+in vec3 a_ang;   // angle (rad), strength, age to give the wiped glass (0 = fresh)
 uniform vec2 u_res;
 out vec2 v_local;
 flat out vec2 v_axes;
 flat out float v_str;
+flat out float v_age;
 void main() {
   vec2 ext = a_ell.zw + 1.5;
   vec2 local = a_corner * ext;
@@ -180,6 +184,7 @@ void main() {
   v_local = local;
   v_axes = max(a_ell.zw, vec2(0.75));
   v_str = a_ang.y;
+  v_age = a_ang.z;
   gl_Position = vec4(p.x / u_res.x * 2.0 - 1.0, 1.0 - p.y / u_res.y * 2.0, 0.0, 1.0);
 }`;
 
@@ -188,6 +193,7 @@ precision highp float;
 in vec2 v_local;
 flat in vec2 v_axes;
 flat in float v_str;
+flat in float v_age;
 out vec4 o;
 void main() {
   vec2 ab = v_axes;
@@ -196,7 +202,7 @@ void main() {
   float d = k0 * (k0 - 1.0) / max(k1, 1e-5);
   float cov = clamp(0.6 - d * 0.85, 0.0, 1.0) * v_str;
   if (cov <= 0.002) discard;
-  o = vec4(1.0 - cov, cov > 0.05 ? 0.0 : 1.0, 1.0, 1.0);
+  o = vec4(1.0 - cov, cov > 0.05 ? v_age : 1.0, 1.0, 1.0);
 }`;
 
 // Fist smears and palm prints: instanced capsules, written with multiplicative blending
@@ -266,7 +272,7 @@ uniform float u_dpr;
 uniform float u_density;
 uniform vec3 u_haze;
 uniform float u_frame;
-uniform vec4 u_drips[16];
+uniform vec4 u_drips[32];
 uniform int u_dripCount;
 uniform vec4 u_cursors[4];  // xy css (top-left origin), z mode (1 pen, 2 hover), w size
 uniform int u_cursorCount;
@@ -304,11 +310,13 @@ vec3 bead(vec3 under, vec2 uv, vec2 d, float rCss, float m, float clarity) {
   float l = length(d);
   vec3 seen = sharpAt(uv - d * rCss * 1.8 / u_css);
   vec3 body = mix(under, seen * 0.94 + 0.02, clarity);
-  body *= 1.0 - smoothstep(0.55, 1.0, l) * 0.28;
+  // the dark refraction ring only reads on bigger drops; tiny beads are mostly light
+  float ring = smoothstep(0.6, 1.0, l) * mix(0.06, 0.3, smoothstep(2.0, 6.0, rCss));
+  body *= 1.0 - ring;
   vec2 h1 = d - vec2(-0.3, 0.34);
-  body += exp(-dot(h1, h1) * 26.0) * 0.38;
-  vec2 h2 = d - vec2(0.28, -0.5);
-  body += exp(-dot(h2, h2) * 30.0) * 0.08;
+  body += exp(-dot(h1, h1) * 26.0) * mix(0.18, 0.45, smoothstep(2.0, 6.0, rCss));
+  vec2 h2 = d - vec2(0.25, -0.55);
+  body += exp(-dot(h2, h2) * 22.0) * 0.1;
   return mix(under, body, m);
 }
 
@@ -371,8 +379,8 @@ void main() {
 
   // Wet edge: the meniscus where the wipe stops.
   float lip = smoothstep(0.08, 0.5, grad);
-  col = mix(col, col * 0.86, lip * (1.0 - f) * 0.7);
-  col += lip * f * 0.05;
+  col = mix(col, col * 0.93, lip * (1.0 - f) * 0.5);
+  col += lip * f * 0.04;
 
   // Beads of pushed water collect along wiped edges, on the wet side.
   if (edge > 0.02) {
@@ -385,13 +393,13 @@ void main() {
     vec2 centerPx = (floor(g) + 0.5 + c) * cell;
     float fc = maskAt(vec2(centerPx.x, centerPx.y) / u_css);
     vec2 d = (fract(g) - 0.5 - c) / r;
-    float present = step(h2.x, edge * 0.42) * smoothstep(0.35, 0.85, fc);
-    float m = (1.0 - smoothstep(0.78, 1.0, length(d))) * present;
-    col = bead(col, uv, d, r * cell, m, 0.5);
+    float present = step(h2.x, edge * 0.24) * smoothstep(0.35, 0.85, fc);
+    float m = (1.0 - smoothstep(0.7, 1.0, length(d))) * present * 0.85;
+    col = bead(col, uv, d, r * cell, m, 0.45);
   }
 
   // Drips running down the glass.
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < 32; i++) {
     if (i >= u_dripCount) break;
     vec4 D = u_drips[i];
     vec2 q = (pt - D.xy) / D.z;

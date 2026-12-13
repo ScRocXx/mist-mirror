@@ -28,7 +28,7 @@ npm run models
 | Breathe on it: open your mouth like "haaa" and hold it | Fog blooms around your mouth and a little beyond, like breath on a real mirror |
 | Mouse / touch / stylus | Drag to write (stylus pressure works); right-drag or Shift-drag wipes |
 
-Writing stays crisp for about 2½ minutes, then the fog slowly takes it back (gone after ~4–5 min; breathe on it or press `C`/`F` to clear sooner). Water collects like on a real mirror: nothing moves at first, after ~30 s beads at the bottom of heavy strokes swell and creep a little, and around the 2-minute mark some get heavy enough to properly run.
+Writing stays crisp for about a minute, then the fog very slowly creeps back: edges soften first, it's about a third gone at 2½ min, and by ~3 min it's a fresh fogged mirror again (breathe on it or press `C`/`F` to clear sooner). Water collects like on a real mirror: around 1½ min beads at the bottom of heavy strokes swell and creep a little; around 2–2½ min some get heavy enough to properly run, wandering slightly, snagging and leaving droplets behind, thin where they run fast.
 
 **Writing tips:** write bigger than feels natural (arm, not wrist). Lift the pen between letters or words with a V, not a fist; in a V your fingertip stays put. A quick point-and-lift makes a dot. `[` / `]` change the pen size.
 
@@ -45,7 +45,7 @@ Recordings capture only the mirror (no UI) and download as MP4 where the browser
 - **Fog thickness:** slider in the dock (saved between visits).
 - **Pen size:** `[` / `]` (saved). Default is ~2.6% of the screen width.
 - **How long strokes last:** `hold` and `regrow` in `src/fog.js` (`this.settings`).
-- **When drips happen:** `addSource()` in `src/drips.js` (`creepAt` ~30–48 s, `runAt` ~105–150 s).
+- **When drips happen:** `addSource()` in `src/drips.js` (`creepAt` ~80–100 s, `runAt` ~115–150 s).
 - **Fog colour:** `haze` in `src/fog.js`, plus the desaturate/tint line in the composite shader (`src/shaders.js`).
 - **Breath:** press `B` first. Manual thresholds are `openT` / `audioT` in `src/breath.js`; patch size is in the breath block of `src/main.js` (it scales with your face).
 - **Gestures:** `classify()` in `src/hands.js`.
